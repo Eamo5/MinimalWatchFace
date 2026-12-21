@@ -55,7 +55,7 @@
             <ColorOption colors="#9400D3 #500080" displayName="color_dark_violet" id="41"/>
             <ColorOption colors="#4B0082 #240040" displayName="color_indigo" id="42"/>
             <ColorOption colors="#6A5ACD #343080" displayName="color_slate_blue" id="43"/>
-            <ColorOption colors="#7B68EE #3F3F9F" displayName="color_lavender" id="44"/>
+            <ColorOption colors="#E6E6FA #8A8AB5" displayName="color_lavender" id="44"/>
             <ColorOption colors="#8A2BE2 #4620A0" displayName="color_blue_violet" id="45"/>
             <ColorOption colors="#4169E1 #2438A0" displayName="color_royal_blue" id="46"/>
             <ColorOption colors="#E9967A #9F4A3A" displayName="color_dark_salmon" id="47"/>
@@ -108,7 +108,7 @@
             <ColorOption colors="#9400D3 #500080" displayName="color_dark_violet" id="41"/>
             <ColorOption colors="#4B0082 #240040" displayName="color_indigo" id="42"/>
             <ColorOption colors="#6A5ACD #343080" displayName="color_slate_blue" id="43"/>
-            <ColorOption colors="#7B68EE #3F3F9F" displayName="color_lavender" id="44"/>
+            <ColorOption colors="#E6E6FA #8A8AB5" displayName="color_lavender" id="44"/>
             <ColorOption colors="#8A2BE2 #4620A0" displayName="color_blue_violet" id="45"/>
             <ColorOption colors="#4169E1 #2438A0" displayName="color_royal_blue" id="46"/>
             <ColorOption colors="#E9967A #9F4A3A" displayName="color_dark_salmon" id="47"/>
@@ -161,7 +161,7 @@
             <ColorOption colors="#9400D3" displayName="color_dark_violet" id="41"/>
             <ColorOption colors="#4B0082" displayName="color_indigo" id="42"/>
             <ColorOption colors="#6A5ACD" displayName="color_slate_blue" id="43"/>
-            <ColorOption colors="#7B68EE" displayName="color_lavender" id="44"/>
+            <ColorOption colors="#E6E6FA" displayName="color_lavender" id="44"/>
             <ColorOption colors="#8A2BE2" displayName="color_blue_violet" id="45"/>
             <ColorOption colors="#4169E1" displayName="color_royal_blue" id="46"/>
             <ColorOption colors="#E9967A" displayName="color_dark_salmon" id="47"/>
