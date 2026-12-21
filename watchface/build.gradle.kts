@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import org.gradle.process.internal.ExecException
 
 plugins {
@@ -60,6 +61,15 @@ abstract class ValidateWffXmlTask @Inject constructor(
     @get:Internal
     lateinit var versionedWffFiles: Map<Int, File>
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val wffFiles: Collection<File>
+        get() = versionedWffFiles.values
+
+    @get:Input
+    val wffVersions: List<Int>
+        get() = versionedWffFiles.keys.sorted()
+
     @get:Input
     lateinit var gradlewScript: String
 
@@ -105,7 +115,7 @@ abstract class ValidateWffXmlTask @Inject constructor(
                 }
             } catch (e: ExecException) {
                 throw GradleException(
-                    "The JAR execution failed: ${e.message}."
+                    "The JAR execution failed: ${e.message}. "
                             + "Check the JAR's output for more details."
                 )
             }
@@ -113,26 +123,66 @@ abstract class ValidateWffXmlTask @Inject constructor(
     }
 }
 
-abstract class ValidateMemoryFootprintTask @Inject constructor(
+// Builds a jar from one of the watchface-tools projects so variant tasks can share it
+abstract class BuildToolJarTask @Inject constructor(
     private val execOps: ExecOperations,
+    private val fs: FileSystemOperations,
 ) : DefaultTask() {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    lateinit var relativeDir: File
+    abstract val toolDir: DirectoryProperty
 
     @get:Input
-    lateinit var gradlewScript: String
+    abstract val gradlewScript: Property<String>
 
     @get:Input
-    lateinit var gradleBuildTask: String
+    abstract val gradleBuildTask: Property<String>
 
     @get:OutputFile
-    lateinit var jarFile: File
+    abstract val jarFile: RegularFileProperty
 
-    @get:InputFiles
+    // Prefix used to discover a versioned jar if the expected one isn't produced
+    @get:Input
     @get:Optional
+    abstract val jarPrefix: Property<String>
+
+    @TaskAction
+    fun run() {
+        val dir = toolDir.get().asFile
+        if (!dir.isDirectory) {
+            throw GradleException("The specified relative directory does not exist: $dir")
+        }
+        println("Running Gradle build task in $dir...")
+        execOps.exec {
+            workingDir(dir)
+            commandLine(gradlewScript.get(), gradleBuildTask.get())
+        }
+        val jar = jarFile.get().asFile
+        if (!jar.exists() && jarPrefix.isPresent) {
+            val discovered = jar.parentFile.listFiles()
+                ?.filter { f -> f.isFile && f.name.startsWith(jarPrefix.get()) && f.extension == "jar" }
+                ?.maxByOrNull { it.lastModified() }
+            if (discovered != null) {
+                println("Using discovered jar: ${discovered.name}")
+                fs.copy { from(discovered); into(jar.parentFile); rename { jar.name } }
+            }
+        }
+        if (!jar.exists()) {
+            throw GradleException("JAR file not found (looked for ${jar.absolutePath})")
+        }
+    }
+}
+
+abstract class ValidateMemoryFootprintTask @Inject constructor(
+    private val execOps: ExecOperations,
+) : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val jarFile: RegularFileProperty
+
+    @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    var apks: List<File> = emptyList()
+    abstract val apkDirectory: DirectoryProperty
 
     @get:Input
     val ambientLimitMb = 10
@@ -145,37 +195,19 @@ abstract class ValidateMemoryFootprintTask @Inject constructor(
 
     @TaskAction
     fun run() {
-        if (!relativeDir.exists() || !relativeDir.isDirectory) {
-            throw GradleException("The specified relative directory does not exist: $relativeDir")
+        val jar = jarFile.get().asFile
+        val apks = apkDirectory.get().asFile
+            .listFiles { f -> f.isFile && f.extension == "apk" }
+            .orEmpty()
+        if (apks.isEmpty()) {
+            throw GradleException("No APK files found in ${apkDirectory.get().asFile.absolutePath}")
         }
-        println("Running Gradle build task in $relativeDir...")
-        execOps.exec { workingDir(relativeDir); commandLine(gradlewScript, gradleBuildTask) }
-        if (!jarFile.exists()) {
-            // Attempt dynamic resolution of jar files
-            val libsDir = File(relativeDir, "memory-footprint/build/libs")
-            if (libsDir.exists()) {
-                val all = libsDir.listFiles()?.filter { f -> f.isFile && f.name.startsWith("memory-footprint") && f.extension == "jar" } ?: emptyList()
-                val newest = all.maxByOrNull { it.lastModified() }
-                if (newest != null) {
-                    println("Using discovered memory-footprint jar: ${newest.name}")
-                    jarFile = newest
-                } else {
-                    println("No memory-footprint*.jar files found in ${libsDir.absolutePath}")
-                }
-            } else {
-                println("Libs directory not found: ${libsDir.absolutePath}")
-            }
-        }
-        if (!jarFile.exists()) throw GradleException("Memory-footprint JAR file not found (looked for ${jarFile.absolutePath})")
-        var apkFound = false
         apks.forEach { apk ->
-            if (!apk.exists()) return@forEach
-            apkFound = true
             try {
-                println("Running JAR file $jarFile with arguments for APK: ${apk.absolutePath}")
+                println("Running JAR file $jar with arguments for APK: ${apk.absolutePath}")
                 execOps.exec {
                     commandLine(
-                        "java", "-jar", jarFile.absolutePath,
+                        "java", "-jar", jar.absolutePath,
                         "--watch-face", apk.absolutePath,
                         // No --schema-version: use the WFF version from the APK's manifest
                         "--ambient-limit-mb", ambientLimitMb.toString(),
@@ -190,7 +222,6 @@ abstract class ValidateMemoryFootprintTask @Inject constructor(
                 )
             }
         }
-        if (!apkFound) throw GradleException("No valid APK files found")
     }
 }
 
@@ -199,82 +230,51 @@ abstract class OptimizeWffTask @Inject constructor(
     private val archives: ArchiveOperations,
     private val fs: FileSystemOperations,
 ) : DefaultTask() {
-    @get:Input
-    lateinit var gradlewScript: String
-
-    @get:Input
-    lateinit var gradleBuildTask: String
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val jarFile: RegularFileProperty
 
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    lateinit var toolDir: File
-
-    @get:OutputFile
-    lateinit var jarFile: File
+    abstract val apkDirectory: DirectoryProperty
 
     @get:OutputDirectory
     lateinit var unzipDir: File
 
+    // The optimized WFF is written back into the flavor's source set
     @get:Internal
-    lateinit var optimizedWffPath: File
-
-    @get:InputFiles
-    @get:Optional
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    var apkFiles: List<File> = emptyList()
-
-    @get:Internal
-    var candidateApks: Map<String, List<File>> = emptyMap()
-
-    @get:Input
-    @get:Optional
-    var buildVariant: String? = null
+    lateinit var targetDir: File
 
     @TaskAction
     fun run() {
-        if (buildVariant == "release") {
+        val jar = jarFile.get().asFile
+        val apk = apkDirectory.get().asFile
+            .listFiles { f -> f.isFile && f.extension == "apk" }
+            ?.singleOrNull()
+            ?: throw GradleException("Expected a single APK in ${apkDirectory.get().asFile.absolutePath}")
+        if (unzipDir.exists()) unzipDir.deleteRecursively()
+        unzipDir.mkdirs()
+        fs.copy { from(archives.zipTree(apk)); into(unzipDir) }
+        try {
+            println("Running JAR file $jar with arguments for APK: ${apk.absolutePath}")
+            execOps.exec { commandLine("java", "-jar", jar.absolutePath, "--source", unzipDir) }
+        } catch (e: ExecException) {
             throw GradleException(
-                "Release builds cannot be optimized due to obfuscation."
-                    +"Please optimize a debug build instead."
+                "The JAR execution failed with an error: ${e.message}. "
+                    + "Please check the JAR's output for more details."
             )
         }
-        if (!toolDir.exists() || !toolDir.isDirectory) {
-            throw GradleException("The specified relative directory does not exist: $toolDir")
+        val optimizedWff = unzipDir.resolve("res/raw/watchface.xml")
+        if (optimizedWff.exists()) {
+            fs.copy { from(optimizedWff); into(targetDir) }
+        } else {
+            throw GradleException("Optimized WFF not found at $optimizedWff")
         }
-        // Unconditionally build the optimizer jar to ensure freshness in CI
-        println("Building optimizer jar in $toolDir ...")
-        execOps.exec {
-            workingDir(toolDir)
-            commandLine(gradlewScript, gradleBuildTask)
-        }
-        if (!jarFile.exists()) {
-            throw GradleException("Optimizer JAR file not found at ${jarFile.absolutePath}")
-        }
-        var apkFound = false
-        candidateApks.forEach { (flavor, candidates) ->
-            val apk = candidates.firstOrNull { it.exists() } ?: return@forEach
-            apkFound = true
-            if (unzipDir.exists()) unzipDir.deleteRecursively()
-            unzipDir.mkdirs()
-            fs.copy { from(archives.zipTree(apk)); into(unzipDir) }
-            try {
-                println("Running JAR file $jarFile with arguments for APK: ${apk.absolutePath}")
-                execOps.exec { commandLine("java", "-jar", jarFile.absolutePath, "--source", unzipDir) }
-            } catch (e: ExecException) {
-                throw GradleException(
-                    "The JAR execution failed with an error: ${e.message}."
-                        + "Please check the JAR's output for more details."
-                )
-            }
-            if (optimizedWffPath.exists()) {
-                fs.copy { from(optimizedWffPath); into("src/$flavor/res/raw") }
-            } else {
-                throw GradleException("Optimized WFF not found at $optimizedWffPath")
-            }
-        }
-        if (!apkFound) throw GradleException("No valid APK files found")
     }
 }
+
+val gradlew = if (System.getProperty("os.name").lowercase().contains("win"))
+    "gradlew.bat" else "./gradlew"
 
 tasks.register<ValidateWffXmlTask>("validateWffXml") {
     validatorDir = file("../watchface-tools/third_party/wff")
@@ -285,73 +285,58 @@ tasks.register<ValidateWffXmlTask>("validateWffXml") {
         flavor.manifestPlaceholders.getValue("wffVersion").toString().toInt() to
             file("src/${flavor.name}/res/raw/watchface.xml")
     }
-    gradlewScript = if (System.getProperty("os.name").lowercase().contains("win"))
-        "gradlew.bat" else "./gradlew"
+    gradlewScript = gradlew
 }
 
-tasks.register<ValidateMemoryFootprintTask>("validateMemoryFootprint") {
-    val taskNames = gradle.startParameter.taskNames
-    val buildVariant = taskNames.find { it.contains("Debug", true) }?.let { "debug" }
-        ?: taskNames.find { it.contains("Release", true) }?.let { "release" }
-    val buildFlavor = taskNames.find { it.contains("wear5", true) }?.let { "wear5" }
-        ?: taskNames.find { it.contains("wear4", true) }?.let { "wear4" }
-    relativeDir = file("../watchface-tools/play-validations")
-    gradleBuildTask = ":memory-footprint:build"
-    jarFile = file("../watchface-tools/play-validations/memory-footprint/build/libs/memory-footprint.jar")
-    apks = if (buildFlavor != null && buildVariant != null) {
-        listOf(
-            file("build/outputs/apk/$buildFlavor/$buildVariant/watchface-$buildFlavor-$buildVariant.apk"),
-            file("build/intermediates/apk/$buildFlavor/$buildVariant/watchface-$buildFlavor-$buildVariant.apk")
-        )
-    } else {
-        listOf(
-            file("build/outputs/apk/wear4/debug/watchface-wear4-debug.apk"),
-            file("build/intermediates/apk/wear4/debug/watchface-wear4-debug.apk"),
-            file("build/outputs/apk/wear4/release/watchface-wear4-release.apk"),
-            file("build/intermediates/apk/wear4/release/watchface-wear4-release.apk"),
-            file("build/outputs/apk/wear5/debug/watchface-wear5-debug.apk"),
-            file("build/intermediates/apk/wear5/debug/watchface-wear5-debug.apk"),
-            file("build/outputs/apk/wear5/release/watchface-wear5-release.apk"),
-            file("build/intermediates/apk/wear5/release/watchface-wear5-release.apk")
-        )
-    }
-    additionalArgs = listOf("--apply-v1-offload-limitations", "--estimate-optimization")
-    gradlewScript = if (System.getProperty("os.name").lowercase().contains("win")) {
-        "gradlew.bat"
-    } else "./gradlew"
+val buildMemoryFootprintJar = tasks.register<BuildToolJarTask>("buildMemoryFootprintJar") {
+    toolDir.set(file("../watchface-tools/play-validations"))
+    gradleBuildTask.set(":memory-footprint:build")
+    jarFile.set(file("../watchface-tools/play-validations/memory-footprint/build/libs/memory-footprint.jar"))
+    jarPrefix.set("memory-footprint")
+    gradlewScript.set(gradlew)
 }
 
-tasks.register<OptimizeWffTask>("optimizeWff") {
-    val taskNames = gradle.startParameter.taskNames
-    buildVariant = taskNames.find { it.contains("Debug", true) }?.let { "debug" }
-        ?: taskNames.find { it.contains("Release", true) }?.let { "release" }
-    val buildFlavor = taskNames.find { it.contains("wear5", true) }?.let { "wear5" }
-        ?: taskNames.find { it.contains("wear4", true) }?.let { "wear4" }
-    gradleBuildTask = ":wff-optimizer:jar"
-    toolDir = file("../watchface-tools/tools")
-    jarFile = file("../watchface-tools/tools/wff-optimizer/build/libs/wff-optimizer.jar")
-    val wear4 = "wear4"
-    val wear5 = "wear5"
-    candidateApks = if (buildFlavor != null) {
-        mapOf(buildFlavor to listOf(
-            file("build/outputs/apk/$buildFlavor/debug/watchface-$buildFlavor-debug.apk"),
-            file("build/intermediates/apk/$buildFlavor/debug/watchface-$buildFlavor-debug.apk"))
-        )
-    } else {
-        mapOf(
-            wear4 to listOf(
-                file("build/outputs/apk/wear4/debug/watchface-wear4-debug.apk"),
-                file("build/intermediates/apk/wear4/debug/watchface-wear4-debug.apk")
-            ),
-            wear5 to listOf(
-                file("build/outputs/apk/wear5/debug/watchface-wear5-debug.apk"),
-                file("build/intermediates/apk/wear5/debug/watchface-wear5-debug.apk")
-            )
-        )
+val buildWffOptimizerJar = tasks.register<BuildToolJarTask>("buildWffOptimizerJar") {
+    toolDir.set(file("../watchface-tools/tools"))
+    gradleBuildTask.set(":wff-optimizer:jar")
+    jarFile.set(file("../watchface-tools/tools/wff-optimizer/build/libs/wff-optimizer.jar"))
+    gradlewScript.set(gradlew)
+}
+
+// Aggregate tasks that run the per-variant tasks registered below
+val validateMemoryFootprint = tasks.register("validateMemoryFootprint") {
+    group = "verification"
+    description = "Validates the memory footprint of all variants."
+}
+val optimizeWff = tasks.register("optimizeWff") {
+    description = "Optimizes the WFF of all debug variants."
+}
+
+androidComponents {
+    onVariants { variant ->
+        val variantName = variant.name.replaceFirstChar { it.uppercase() }
+        val apkDirectory = variant.artifacts.get(SingleArtifact.APK)
+
+        val memoryTask = tasks.register<ValidateMemoryFootprintTask>("validateMemoryFootprint$variantName") {
+            group = "verification"
+            description = "Validates the memory footprint of the ${variant.name} variant."
+            jarFile.set(buildMemoryFootprintJar.flatMap { it.jarFile })
+            this.apkDirectory.set(apkDirectory)
+            additionalArgs = listOf("--apply-v1-offload-limitations", "--estimate-optimization")
+        }
+        validateMemoryFootprint.configure { dependsOn(memoryTask) }
+
+        // Release builds cannot be optimized due to obfuscation
+        if (variant.buildType == "debug") {
+            val flavor = requireNotNull(variant.flavorName)
+            val optimizeTask = tasks.register<OptimizeWffTask>("optimizeWff$variantName") {
+                description = "Optimizes the WFF of the ${variant.name} variant."
+                jarFile.set(buildWffOptimizerJar.flatMap { it.jarFile })
+                this.apkDirectory.set(apkDirectory)
+                unzipDir = layout.buildDirectory.dir("intermediates/unzipped_apk/${variant.name}").get().asFile
+                targetDir = file("src/$flavor/res/raw")
+            }
+            optimizeWff.configure { dependsOn(optimizeTask) }
+        }
     }
-    apkFiles = candidateApks.values.flatten()
-    unzipDir = layout.buildDirectory.dir("intermediates/unzipped_apk").get().asFile
-    optimizedWffPath = unzipDir.resolve("res/raw/watchface.xml")
-    gradlewScript = if (System.getProperty("os.name").lowercase().contains("win"))
-        "gradlew.bat" else "./gradlew"
 }
