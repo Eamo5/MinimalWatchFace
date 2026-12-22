@@ -125,4 +125,6 @@
 
     <string name="show_weather_label">Mostra meteo</string>
 
+    <string name="show_seconds_label">Mostra secondi</string>
+
 </resources>

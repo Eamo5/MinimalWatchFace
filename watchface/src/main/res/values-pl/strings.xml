@@ -125,4 +125,6 @@
 
     <string name="show_weather_label">Pokaż pogodę</string>
 
+    <string name="show_seconds_label">Pokaż sekundy</string>
+
 </resources>

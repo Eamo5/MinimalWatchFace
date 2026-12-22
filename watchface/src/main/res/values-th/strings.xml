@@ -125,4 +125,6 @@
 
     <string name="show_weather_label">แสดงสภาพอากาศ</string>
 
+    <string name="show_seconds_label">แสดงวินาที</string>
+
 </resources>
