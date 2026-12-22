@@ -127,4 +127,6 @@
 
     <string name="show_seconds_label">إظهار الثواني</string>
 
+    <string name="aod_outline_label">إطار AOD</string>
+
 </resources>

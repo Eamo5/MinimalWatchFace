@@ -127,4 +127,6 @@
 
     <string name="show_seconds_label">秒を表示</string>
 
+    <string name="aod_outline_label">AOD 輪郭表示</string>
+
 </resources>

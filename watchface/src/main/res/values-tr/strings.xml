@@ -127,4 +127,6 @@
 
     <string name="show_seconds_label">Saniyeleri göster</string>
 
+    <string name="aod_outline_label">AOD dış çizgi</string>
+
 </resources>

@@ -127,4 +127,6 @@
 
     <string name="show_seconds_label">Pokaż sekundy</string>
 
+    <string name="aod_outline_label">Kontur AOD</string>
+
 </resources>

@@ -9,6 +9,9 @@
         <!-- Seconds -->
         <BooleanConfiguration defaultValue="FALSE" displayName="show_seconds_label" id="show_seconds" screenReaderText="show_seconds_label"/>
 
+        <!-- Always-on Display -->
+        <BooleanConfiguration defaultValue="FALSE" displayName="aod_outline_label" id="aod_outline" screenReaderText="aod_outline_label"/>
+
         <!-- Theming -->
         <ColorConfiguration defaultValue="0" displayName="left_complication_color_label" id="leftComplication" screenReaderText="left_complication_color_label">
             <ColorOption colors="#6495ED #27408B" displayName="color_cornflower_blue" id="0"/>
@@ -188,11 +191,41 @@
             </BooleanOption>
         </BooleanConfiguration>
 
-        <DigitalClock height="155" tintColor="[CONFIGURATION.clockText]" width="450" x="0" y="150">
-            <TimeText format="h:mm" height="155" width="450" x="0" y="0">
-                <Font family="SYNC_TO_DEVICE" size="155"/>
-            </TimeText>
-        </DigitalClock>
+        <Group height="155" name="clock" width="450" x="0" y="150">
+            <BooleanConfiguration id="aod_outline">
+                <BooleanOption id="TRUE">
+                    <Group height="155" name="clock_aod_outline" width="450" x="0" y="0">
+                        <DigitalClock height="155" tintColor="[CONFIGURATION.clockText]" width="450" x="0" y="0">
+                            <Variant mode="AMBIENT" target="alpha" value="0"/>
+                            <TimeText format="h:mm" height="155" width="450" x="0" y="0">
+                                <Font family="SYNC_TO_DEVICE" size="155"/>
+                            </TimeText>
+                        </DigitalClock>
+                        <!-- TimeText doesn't support Outline, so the time is drawn as text -->
+                        <PartText alpha="0" height="155" width="450" x="0" y="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255"/>
+                            <Text>
+                                <Font color="#000000" family="SYNC_TO_DEVICE" size="155">
+                                    <Outline color="[CONFIGURATION.clockText]" width="3">
+                                        <Template>%s:%s
+                                            <Parameter expression="[IS_24_HOUR_MODE] ? [HOUR_0_23] : [HOUR_1_12]"/>
+                                            <Parameter expression="[MINUTE_Z]"/>
+                                        </Template>
+                                    </Outline>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <DigitalClock height="155" tintColor="[CONFIGURATION.clockText]" width="450" x="0" y="0">
+                        <TimeText format="h:mm" height="155" width="450" x="0" y="0">
+                            <Font family="SYNC_TO_DEVICE" size="155"/>
+                        </TimeText>
+                    </DigitalClock>
+                </BooleanOption>
+            </BooleanConfiguration>
+        </Group>
 
         <PartText height="47" width="450" x="0" y="300">
             <Localization/>
