@@ -125,4 +125,6 @@
 
     <string name="show_weather_label">Tampilkan cuaca</string>
 
+    <string name="show_seconds_label">Tampilkan detik</string>
+
 </resources>

@@ -125,4 +125,6 @@
 
     <string name="show_weather_label">Hava durumunu göster</string>
 
+    <string name="show_seconds_label">Saniyeleri göster</string>
+
 </resources>

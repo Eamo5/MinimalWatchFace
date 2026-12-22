@@ -125,4 +125,6 @@
 
     <string name="show_weather_label">मौसम दिखाएं</string>
 
+    <string name="show_seconds_label">सेकंड दिखाएं</string>
+
 </resources>

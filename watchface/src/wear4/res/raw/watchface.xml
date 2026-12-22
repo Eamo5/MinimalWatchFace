@@ -6,6 +6,9 @@
         <!-- Battery Percentage -->
         <BooleanConfiguration defaultValue="TRUE" displayName="show_battery_percentage_label" id="show_battery_percentage" screenReaderText="show_battery_percentage_label"/>
 
+        <!-- Seconds -->
+        <BooleanConfiguration defaultValue="FALSE" displayName="show_seconds_label" id="show_seconds" screenReaderText="show_seconds_label"/>
+
         <!-- Theming -->
         <ColorConfiguration defaultValue="0" displayName="left_complication_color_label" id="leftComplication" screenReaderText="left_complication_color_label">
             <ColorOption colors="#6495ED #27408B" displayName="color_cornflower_blue" id="0"/>
@@ -170,6 +173,21 @@
 
     <!-- WatchFace Scene -->
     <Scene>
+        <BooleanConfiguration id="show_seconds">
+            <BooleanOption id="TRUE">
+                <!-- Variant is on the Group as it is ignored on parts containing a Transform -->
+                <Group height="450" name="seconds_ring" width="450" x="0" y="0">
+                    <Variant mode="AMBIENT" target="alpha" value="0"/>
+                    <PartDraw height="450" width="450" x="0" y="0">
+                        <Arc centerX="225" centerY="225" endAngle="0" height="444" startAngle="0" width="444">
+                            <Transform target="endAngle" value="[SECOND] * 6"/>
+                            <Stroke cap="ROUND" color="[CONFIGURATION.clockText]" thickness="3"/>
+                        </Arc>
+                    </PartDraw>
+                </Group>
+            </BooleanOption>
+        </BooleanConfiguration>
+
         <DigitalClock height="155" tintColor="[CONFIGURATION.clockText]" width="450" x="0" y="150">
             <TimeText format="h:mm" height="155" width="450" x="0" y="0">
                 <Font family="SYNC_TO_DEVICE" size="155"/>

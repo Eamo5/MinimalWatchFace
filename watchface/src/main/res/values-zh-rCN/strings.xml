@@ -125,4 +125,6 @@
 
     <string name="show_weather_label">显示天气</string>
 
+    <string name="show_seconds_label">显示秒数</string>
+
 </resources>

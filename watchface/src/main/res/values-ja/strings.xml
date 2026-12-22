@@ -125,4 +125,6 @@
 
     <string name="show_weather_label">天気を表示</string>
 
+    <string name="show_seconds_label">秒を表示</string>
+
 </resources>
