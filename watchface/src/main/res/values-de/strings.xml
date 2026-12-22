@@ -129,4 +129,6 @@
 
     <string name="aod_outline_label">AOD-Umriss</string>
 
+    <string name="show_photo_label">Foto anzeigen</string>
+
 </resources>

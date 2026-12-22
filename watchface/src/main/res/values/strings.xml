@@ -67,4 +67,5 @@
     <string name="show_weather_label">Show weather</string>
     <string name="show_seconds_label">Show seconds</string>
     <string name="aod_outline_label">AOD outline</string>
+    <string name="show_photo_label">Show photo</string>
 </resources>

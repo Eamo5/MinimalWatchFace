@@ -129,4 +129,6 @@
 
     <string name="aod_outline_label">AOD 윤곽선</string>
 
+    <string name="show_photo_label">사진 표시</string>
+
 </resources>
