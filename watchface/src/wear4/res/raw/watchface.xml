@@ -192,6 +192,7 @@
         </BooleanConfiguration>
 
         <Group height="155" name="clock" width="450" x="0" y="150">
+            <Launch target="ALARM"/>
             <BooleanConfiguration id="aod_outline">
                 <BooleanOption id="TRUE">
                     <Group height="155" name="clock_aod_outline" width="450" x="0" y="0">
@@ -229,6 +230,7 @@
 
         <PartText height="47" width="450" x="0" y="300">
             <Localization/>
+            <Launch target="CALENDAR"/>
             <Text ellipsis="TRUE">
                 <Font family="SYNC_TO_DEVICE" size="31">
                     <Template>%s
@@ -241,6 +243,7 @@
         <BooleanConfiguration id="show_battery_percentage">
             <BooleanOption id="TRUE">
                 <PartText height="31" width="450" x="0" y="360">
+                    <Launch target="BATTERY_STATUS"/>
                     <Text>
                         <Font family="SYNC_TO_DEVICE" size="31">
                             <Template>%s%%
