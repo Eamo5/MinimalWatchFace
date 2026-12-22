@@ -6,6 +6,15 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+// Watch faces built from this project, mapped to their application ID suffix. Each one is built for
+// every Wear OS version that has a src/<face>Wear<version>/res/raw/watchface.xml
+val watchFaces = mapOf(
+    "classic" to null,
+    "material" to ".material",
+)
+
+fun wffFile(flavorName: String) = file("src/$flavorName/res/raw/watchface.xml")
+
 android {
     namespace = "com.eamo5.minimalwatchface"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -18,7 +27,13 @@ android {
     }
 
     productFlavors {
-        flavorDimensions.add("sdk")
+        flavorDimensions += listOf("face", "sdk")
+        watchFaces.forEach { (face, idSuffix) ->
+            create(face) {
+                dimension = "face"
+                applicationIdSuffix = idSuffix
+            }
+        }
         create("wear4") {
             dimension = "sdk"
             manifestPlaceholders["wffVersion"] = "1"
@@ -65,16 +80,16 @@ abstract class ValidateWffXmlTask @Inject constructor(
     lateinit var jarFile: File
 
     @get:Internal
-    lateinit var versionedWffFiles: Map<Int, File>
+    lateinit var versionedWffFiles: Map<File, Int>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     val wffFiles: Collection<File>
-        get() = versionedWffFiles.values
+        get() = versionedWffFiles.keys
 
     @get:Input
     val wffVersions: List<Int>
-        get() = versionedWffFiles.keys.sorted()
+        get() = versionedWffFiles.toSortedMap().values.toList()
 
     @get:Input
     lateinit var gradlewScript: String
@@ -105,7 +120,7 @@ abstract class ValidateWffXmlTask @Inject constructor(
         if (!jarFile.exists()) {
             throw GradleException("Validator JAR file not found (looked for ${jarFile.absolutePath})")
         }
-        versionedWffFiles.forEach { (version, wffFile) ->
+        versionedWffFiles.forEach { (wffFile, version) ->
             if (!wffFile.exists()) {
                 throw GradleException("Input file not found at ${wffFile.absolutePath}")
             }
@@ -287,10 +302,13 @@ tasks.register<ValidateWffXmlTask>("validateWffXml") {
     gradleBuildTask = ":specification:validator:build"
     jarFile = file("../watchface-tools/third_party/wff/specification/validator/build/libs/wff-validator.jar")
     // Validate each flavor against the WFF version declared in its manifest
-    versionedWffFiles = android.productFlavors.associate { flavor ->
-        flavor.manifestPlaceholders.getValue("wffVersion").toString().toInt() to
-            file("src/${flavor.name}/res/raw/watchface.xml")
-    }
+    versionedWffFiles = android.productFlavors.filter { it.dimension == "sdk" }.flatMap { sdk ->
+        val version = sdk.manifestPlaceholders.getValue("wffVersion").toString().toInt()
+        watchFaces.keys
+            .map { face -> wffFile(face + sdk.name.replaceFirstChar { it.uppercase() }) }
+            .filter { it.exists() }
+            .map { it to version }
+    }.toMap()
     gradlewScript = gradlew
 }
 
@@ -319,6 +337,9 @@ val optimizeWff = tasks.register("optimizeWff") {
 }
 
 androidComponents {
+    beforeVariants { variant ->
+        variant.enable = wffFile(requireNotNull(variant.flavorName)).exists()
+    }
     onVariants { variant ->
         val variantName = variant.name.replaceFirstChar { it.uppercase() }
         val apkDirectory = variant.artifacts.get(SingleArtifact.APK)
@@ -340,7 +361,7 @@ androidComponents {
                 jarFile.set(buildWffOptimizerJar.flatMap { it.jarFile })
                 this.apkDirectory.set(apkDirectory)
                 unzipDir = layout.buildDirectory.dir("intermediates/unzipped_apk/${variant.name}").get().asFile
-                targetDir = file("src/$flavor/res/raw")
+                targetDir = wffFile(flavor).parentFile
             }
             optimizeWff.configure { dependsOn(optimizeTask) }
         }
