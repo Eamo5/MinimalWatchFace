@@ -127,4 +127,6 @@
 
     <string name="show_seconds_label">초 표시</string>
 
+    <string name="aod_outline_label">AOD 윤곽선</string>
+
 </resources>

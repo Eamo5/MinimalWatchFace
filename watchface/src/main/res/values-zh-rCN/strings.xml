@@ -127,4 +127,6 @@
 
     <string name="show_seconds_label">显示秒数</string>
 
+    <string name="aod_outline_label">息屏轮廓</string>
+
 </resources>

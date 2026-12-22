@@ -127,4 +127,6 @@
 
     <string name="show_seconds_label">सेकंड दिखाएं</string>
 
+    <string name="aod_outline_label">AOD आउटलाइन</string>
+
 </resources>
