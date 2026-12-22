@@ -129,4 +129,6 @@
 
     <string name="aod_outline_label">AOD 輪郭表示</string>
 
+    <string name="show_photo_label">写真を表示</string>
+
 </resources>

@@ -7,6 +7,7 @@ targetSdk = "36"
 # SDK version + version name + iteration
 wear4VersionCode = "331010"
 wear5VersionCode = "341010"
+wear6VersionCode = "361010"
 versionName = "1.0.1"
 
 [plugins]

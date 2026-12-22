@@ -129,4 +129,6 @@
 
     <string name="aod_outline_label">Contorno AOD</string>
 
+    <string name="show_photo_label">Mostra foto</string>
+
 </resources>

@@ -129,4 +129,6 @@
 
     <string name="aod_outline_label">息屏轮廓</string>
 
+    <string name="show_photo_label">显示照片</string>
+
 </resources>

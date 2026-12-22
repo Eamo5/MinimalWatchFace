@@ -31,6 +31,12 @@ android {
             minSdk = 34
             versionCode = libs.versions.wear5VersionCode.get().toInt()
         }
+        create("wear6") {
+            dimension = "sdk"
+            manifestPlaceholders["wffVersion"] = "4"
+            minSdk = 36
+            versionCode = libs.versions.wear6VersionCode.get().toInt()
+        }
     }
 
     buildTypes {
