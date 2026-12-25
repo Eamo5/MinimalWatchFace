@@ -25,3 +25,20 @@ Personalize your watch face with various color themes, complications, and option
 ## Modern, Performant & Efficient
 
 Built using Google's watch face format, the watch face was designed from the ground up with a core focus on maximizing performance and battery efficiency.
+
+## Watch Faces
+
+This project builds several watch faces. Each one is a separate app that can be installed alongside the others.
+
+| Watch face | Layout                                                  | Application ID                       |
+| ---------- | ------------------------------------------------------- | ------------------------------------ |
+| `classic`  | Single line clock with complications above              | `com.eamo5.minimalwatchface`          |
+| `material` | Stacked hours and minutes with complications either side | `com.eamo5.minimalwatchface.material` |
+
+To add a watch face:
+
+1. Add its name and application ID suffix to `watchFaces` in `watchface/build.gradle.kts`.
+2. Create `watchface/src/<name>Wear<version>/res/raw/watchface.xml` for each Wear OS version it supports (4, 5 or 6).
+3. Add its `app_name` and `watch_face_preview.png` under `watchface/src/<name>/res`.
+
+Building, validation and CI pick it up automatically. For example, `./gradlew watchface:assembleMaterialWear6Debug` builds a single version.
